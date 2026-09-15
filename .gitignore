@@ -1,4 +1,7 @@
 .env
+DEPLOY.local.md
+.sentinel_state
+.sentinel.log
 .venv/
 __pycache__/
 *.pyc

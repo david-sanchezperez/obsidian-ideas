@@ -17,16 +17,16 @@ PORT = int(os.environ.get("DASHBOARD_PORT", "8788"))
 AGENT_LOOPS_URL = os.environ.get("AGENT_LOOPS_URL", "")
 
 STATUS_BADGES = {
-    "pending": ("⏳ sin encolar", "#8a6d3b"),
-    "dispatched": ("🕒 en cola", "#31708f"),
-    "triage": ("🕒 en cola", "#31708f"),
-    "todo": ("🕒 en cola", "#31708f"),
-    "ready": ("🕒 lista", "#31708f"),
-    "running": ("⚙️ trabajándose", "#2e6da4"),
-    "blocked": ("🚧 bloqueada", "#a94442"),
-    "done": ("✅ terminada", "#3c763d"),
-    "archived": ("✅ terminada", "#3c763d"),
-    "gave_up": ("❌ abandonada", "#a94442"),
+    "pending": ("⏳ sin encolar", "#a16207"),
+    "dispatched": ("🕒 en cola", "#3f6f9f"),
+    "triage": ("🕒 en cola", "#3f6f9f"),
+    "todo": ("🕒 en cola", "#3f6f9f"),
+    "ready": ("🕒 lista", "#3f6f9f"),
+    "running": ("⚙️ trabajándose", "#5b5bd6"),
+    "blocked": ("🚧 bloqueada", "#b0413e"),
+    "done": ("✅ terminada", "#2f855a"),
+    "archived": ("✅ terminada", "#2f855a"),
+    "gave_up": ("❌ abandonada", "#8a8a8a"),
 }
 
 # Estados "en curso" (ni pending sin encolar, ni terminales) para el resumen.
@@ -38,29 +38,53 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <title>Vault de ideas</title>
 <style>
-  :root {{ color-scheme: light dark; }}
-  body {{ font-family: -apple-system, system-ui, sans-serif; max-width: 900px;
-          margin: 0 auto; padding: 24px 16px 64px; line-height: 1.5; }}
-  h1 {{ font-size: 1.4rem; }}
-  .toolbar {{ display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 24px; }}
-  .toolbar a, .toolbar select {{ font-size: 0.85rem; padding: 4px 10px; border-radius: 999px;
-          border: 1px solid #8888; text-decoration: none; color: inherit; }}
-  .toolbar a.active {{ background: #8884; font-weight: 600; }}
-  .card {{ border: 1px solid #8885; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }}
-  .card h2 {{ font-size: 1.05rem; margin: 0 0 4px; }}
-  .card h2 a {{ color: inherit; text-decoration: none; }}
-  .meta {{ font-size: 0.8rem; opacity: 0.65; margin-bottom: 8px; }}
-  .badge {{ display: inline-block; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
-          color: white; margin-left: 6px; }}
-  .tags {{ margin-top: 8px; }}
-  .tags a {{ font-size: 0.75rem; opacity: 0.75; margin-right: 8px; text-decoration: none; }}
-  .empty {{ opacity: 0.6; padding: 40px 0; text-align: center; }}
-  .body {{ white-space: pre-wrap; }}
-  .backlink {{ font-size: 0.85rem; margin-bottom: 16px; display: inline-block; }}
+  /* Fijo en oscuro siempre (no @media prefers-color-scheme): este panel vive
+     embebido en un iframe dentro de Homepage con theme: dark fijado por config,
+     lo que no tiene relación con el modo claro/oscuro del SO del navegador. */
+  :root {{
+    color-scheme: dark;
+    --bg: #0f172a; --surface: #1a2436; --surface-hi: #23304a;
+    --fg: #e7ecf5; --muted: #9aa7bd; --border: #33415c; --active: #2a3956;
+    --accent: #7aa2f7;
+  }}
+  * {{ box-sizing: border-box; }}
+  body {{ font-family: "Inter", -apple-system, "Segoe UI", system-ui, sans-serif;
+          max-width: 920px; margin: 0 auto; padding: 28px 20px 72px; line-height: 1.55;
+          background: var(--bg); color: var(--fg); font-size: 16px;
+          -webkit-font-smoothing: antialiased; }}
+  h1 {{ font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 4px; }}
+  .subtitle {{ color: var(--muted); font-size: 0.95rem; margin: 0 0 20px; }}
+  .toolbar {{ display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 22px; }}
+  .toolbar a, .toolbar select {{ font-size: 0.9rem; padding: 6px 13px; border-radius: 999px;
+          border: 1px solid var(--border); background: var(--surface); text-decoration: none;
+          color: var(--fg); transition: background 0.15s, border-color 0.15s; }}
+  .toolbar a:hover {{ border-color: var(--accent); }}
+  .toolbar a.active {{ background: var(--active); border-color: var(--accent); font-weight: 600; }}
+  .card {{ background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+          padding: 16px 18px; margin-bottom: 14px; transition: border-color 0.15s; }}
+  .card:hover {{ border-color: var(--accent); }}
+  .card h2 {{ font-size: 1.12rem; font-weight: 600; margin: 0 0 6px; }}
+  .card h2 a {{ color: var(--fg); text-decoration: none; }}
+  .card h2 a:hover {{ color: var(--accent); }}
+  .meta {{ font-size: 0.88rem; color: var(--muted); margin-bottom: 10px; }}
+  .meta a {{ color: var(--accent); text-decoration: none; }}
+  .meta a:hover {{ text-decoration: underline; }}
+  .badge {{ display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 3px 10px;
+          border-radius: 999px; color: white; margin-left: 8px; vertical-align: middle; }}
+  .tags {{ margin-top: 10px; }}
+  .tags a {{ display: inline-block; font-size: 0.82rem; color: var(--muted); background: var(--surface-hi);
+          padding: 2px 9px; border-radius: 999px; margin: 0 6px 6px 0; text-decoration: none; }}
+  .tags a:hover {{ color: var(--fg); }}
+  .empty {{ color: var(--muted); padding: 48px 0; text-align: center; font-size: 0.95rem; }}
+  .body {{ white-space: pre-wrap; color: var(--fg); }}
+  .backlink {{ font-size: 0.92rem; margin-bottom: 18px; display: inline-block; color: var(--accent);
+          text-decoration: none; }}
+  .backlink:hover {{ text-decoration: underline; }}
 </style>
 </head>
 <body>
 <h1>📓 Vault de ideas</h1>
+<p class="subtitle">Ideas capturadas por Telegram, despachadas a agent-loops y su estado.</p>
 {content}
 </body>
 </html>"""
