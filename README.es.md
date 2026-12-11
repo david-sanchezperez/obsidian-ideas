@@ -12,6 +12,7 @@ Un bot de Telegram que convierte enlaces e ideas sueltas en notas de Obsidian bu
 2. **Búsqueda** — `/buscar <término>` busca texto libre en tus notas guardadas; `/tag <nombre>` lista las notas con un tag concreto.
 3. **Encaje** — cada nota se compara contra la lista de tus proyectos activos (construida a partir de su `README.md`, más un bloque opcional de capacidades en `AGENTS.md` — ver más abajo). Si hay un encaje concreto, recibes una explicación de una línea en Telegram.
 4. **Despacho** — si el proyecto declara una capacidad que encaja, el bot abre una tarea autónoma contra una API de orquestador (con la forma de [agent-loops](https://github.com/danifernandezs/agent-loops), pero no atada a él). Si el orquestador no responde (p. ej. tu equipo está apagado), la nota se encola y se reintenta en un digest semanal.
+5. **Comprobación de realidad** — `/panorama <idea>` busca en GitHub y Hacker News si ya existe algo que cubra la idea, y da un veredicto corto sobre qué hueco real queda (si queda alguno) antes de que inviertas tiempo en construirla.
 
 ## Inicio rápido
 

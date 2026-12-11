@@ -8,6 +8,7 @@ from telegram import Bot, Update
 from telegram.ext import Application, ContextTypes, MessageHandler, CommandHandler, filters
 
 from dispatch import dispatch_task, retry_pending, sync_dispatch_statuses
+from external_landscape import format_results, landscape_report
 from notes import VAULT_DIR, read_dispatch, read_tags, save_note, write_dispatch
 from review import evaluate_fit, load_notes, load_repos, review
 from summarize import ALLOWED_TAGS, process_message, process_pdf
@@ -104,6 +105,26 @@ async def buscar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await update.message.reply_text("Notas encontradas:\n" + "\n".join(matches[:20]))
     else:
         await update.message.reply_text("Sin resultados.")
+
+
+async def panorama(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not _authorized(update):
+        return
+    idea = " ".join(context.args)
+    if not idea:
+        await update.message.reply_text("Uso: /panorama <idea de proyecto>\n"
+                                          "Busca en GitHub/HN si ya existe algo parecido "
+                                          "antes de que te pongas a construirlo.")
+        return
+    await update.message.reply_text("Buscando qué ya existe...")
+    try:
+        report = landscape_report(idea)
+        texto = format_results(report["github"], report["hn"]) + "\n\n--- Veredicto ---\n" + report["verdict"]
+        for i in range(0, len(texto), 4000):
+            await update.message.reply_text(texto[i : i + 4000])
+    except Exception:
+        log.exception("Error en /panorama")
+        await update.message.reply_text("No he podido comprobar el panorama externo. Revisa los logs.")
 
 
 async def tag(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -242,6 +263,7 @@ def main() -> None:
     token = os.environ["TELEGRAM_TOKEN"]
     app = Application.builder().token(token).build()
     app.add_handler(CommandHandler("buscar", buscar))
+    app.add_handler(CommandHandler("panorama", panorama))
     app.add_handler(CommandHandler("tag", tag))
     app.add_handler(CommandHandler("revisar", revisar))
     app.add_handler(CommandHandler("tareas", tareas))
