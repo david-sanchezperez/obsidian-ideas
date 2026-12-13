@@ -1,8 +1,30 @@
-# El servicio del bot (obsidian-ideas) vive solo en el NAS (ds220) — es la
-# única instancia autorizada a hacer polling del token de Telegram. Correrlo
-# también aquí causa telegram.error.Conflict (doble instancia, ver incidente
-# 07/08 y recurrencia 15/09). Este compose solo levanta el dashboard local.
+# Migrado de NAS (ds220) a bosgame-m5 el 13/12/2026 -- consolidar todo en una
+# sola máquina monitorizada (ver svc-watchdog/ecosystem.py), y porque el NAS
+# nunca fue más que un accidente histórico (se puso ahí cuando bosgame-m5 no
+# era el servidor 24/7 que es ahora). El contenedor del NAS se paró (no se
+# borró, por si hay que revertir) ANTES de levantar este, para no repetir el
+# incidente de doble instancia (ver DEPLOY.local.md e historial de este
+# fichero). El vault sigue viviendo en el NAS de verdad (Synology Drive lo
+# sincroniza con móvil/portátil) -- aquí se monta por SFTP (fstab,
+# /home/david/mnt/obsidian-vault), no se copia.
 services:
+  obsidian-ideas:
+    image: python:3.12-slim
+    container_name: obsidian-ideas
+    restart: unless-stopped
+    working_dir: /app
+    user: "${USER_UID:-1000}:${USER_GID:-1000}"
+    environment:
+      - HOME=/tmp
+    volumes:
+      - .:/app
+      - ${VAULT_HOST_PATH}:/app/vault
+      - ${HOME}/.local/state/svc-watchdog:/state
+    env_file:
+      - .env
+    command: >
+      sh -c "pip install -q --user -r requirements.txt && python bot.py"
+
   dashboard:
     image: python:3.12-slim
     container_name: obsidian-ideas-dashboard

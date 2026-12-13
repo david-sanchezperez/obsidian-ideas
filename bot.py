@@ -9,6 +9,7 @@ from telegram.ext import Application, ContextTypes, MessageHandler, CommandHandl
 
 from dispatch import dispatch_task, retry_pending, sync_dispatch_statuses
 from external_landscape import format_results, landscape_report
+from heartbeat import beat
 from notes import VAULT_DIR, read_dispatch, read_tags, save_note, write_dispatch
 from review import evaluate_fit, load_notes, load_repos, review
 from summarize import ALLOWED_TAGS, process_message, process_pdf
@@ -259,6 +260,22 @@ async def digest_semanal(context: ContextTypes.DEFAULT_TYPE) -> None:
             log.exception("Error en el digest semanal para %s", user_id)
 
 
+async def heartbeat(context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Para svc-watchdog (~/code/svc-watchdog) — ver check.py, corre cada 15 min
+    en bosgame-m5. No comprueba 'sigo vivo', confirma que el vault montado
+    sigue siendo legible (lo que de verdad podría romperse: el SFTP del NAS)."""
+    # HOME=/tmp dentro del contenedor (ver docker-compose.yml) -- sin esto,
+    # el heartbeat se escribiría en un sitio que el checker del host
+    # (svc-watchdog) nunca ve, y además se perdería en cada reinicio.
+    from pathlib import Path
+    state_dir = Path("/state")
+    try:
+        n = len(list(VAULT_DIR.glob("*.md")))
+        beat("obsidian-ideas", ok=True, detail=f"{n} notas visibles en el vault", state_dir=state_dir)
+    except Exception as e:
+        beat("obsidian-ideas", ok=False, detail=str(e), state_dir=state_dir)
+
+
 def main() -> None:
     token = os.environ["TELEGRAM_TOKEN"]
     app = Application.builder().token(token).build()
@@ -277,6 +294,7 @@ def main() -> None:
         app.job_queue.run_repeating(sync_tasks, interval=20 * 60, first=60)
     else:
         log.warning("TELEGRAM_ALLOWED_USERS vacío: el digest semanal no tiene a quién enviarse")
+    app.job_queue.run_repeating(heartbeat, interval=10 * 60, first=30)
     app.run_polling()
 
 
